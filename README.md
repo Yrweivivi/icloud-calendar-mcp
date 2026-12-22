@@ -1,74 +1,73 @@
-# 用 ChatGPT 管理 iCloud 日历
+# <img src="docs/title.png" width="405" alt="iCloud Calendar MCP">
 
-问一句「周五下午我有空吗？」，让 ChatGPT 查你的 Apple 日历。你也可以让它安排日程、调整时间或删除指定的单次活动。默认只读，支持中国大陆区 iCloud。
+让 ChatGPT 直接管理你的 Apple 日历，支持中国大陆区 iCloud。
 
-```mermaid
-flowchart LR
-    A["你在 ChatGPT 里说<br/>明天下午三点约牙医"] <-->|日历插件| B["你的私有 Site<br/>核对身份和日历权限"]
-    B <-->|读写日程| C["你的 iCloud 日历"]
-    C <-->|同步| D["iPhone / Mac<br/>日历 App"]
-    style A fill:#e5f3ff,stroke:#4584b8,color:#133f61
-    style B fill:#e3f5ee,stroke:#38886d,color:#143d30
-    style C fill:#fff1df,stroke:#bb8650,color:#5c3814
-    style D fill:#f2f2f5,stroke:#898996,color:#30303b
-```
+- 「帮我看看下周三下午有没有空。」
+- 「明天下午三点安排一个会议，提前半小时提醒我。」
+- 「把明天的会议推迟一个小时。」
+- 「取消周五的摄影预约。」
 
-每个人用自己的账号安装一份。只分享这个仓库，**请始终把运行日历服务的 Site 设为仅自己可访问**。安装完成后，无需让电脑一直开机。
+支持查询日程和空闲时间，以及新增、修改和删除日程。默认只读。无需自备服务器、保持电脑开机或配置苹果快捷指令。
 
-## 1　复制这句话发给 ChatGPT
+## 一、实现原理
 
-建议在电脑上打开 ChatGPT 新对话。只要它能读取公开 GitHub 仓库，并且你的账号能[创建私有 Site 和插件](https://help.openai.com/en/articles/20001547-hosting-a-plugin-with-chatgpt-sites)，就可以直接发送下面这句话。
+你用自然语言告诉 ChatGPT 想做什么。ChatGPT 调用私人日历插件，插件把请求交给托管在 ChatGPT Sites 上的 MCP Server。它通过 CalDAV 协议读写 Apple iCloud 日历，日程会自动同步到开启了 iCloud 日历的 iPhone、iPad 和 Mac。
+
+<p align="center"><img src="docs/flow.png" width="420" alt="用户自然语言对话 ↔ ChatGPT ↔ 私人日历插件 ↔ ChatGPT Sites 云端托管的 MCP Server ↔ 通过 CalDAV 连接 Apple iCloud 日历 ↔ 自动同步到 iPhone、iPad 和 Mac"></p>
+
+每个人用自己的 Apple 账户独立部署。请保持站点仅自己可见。
+
+## 二、如何安装
+
+准备一个能[创建 Sites 和插件](https://help.openai.com/en/articles/20001547-hosting-a-plugin-with-chatgpt-sites)的 ChatGPT 账号，以及一个已开启双重认证的 Apple 账户。
+
+把下面这句话复制给 ChatGPT，等它完成部署并发来你的站点链接。
 
 ```text
-请按 https://github.com/Yrweivivi/icloud-calendar-mcp 里的 AGENTS.md 为我部署一个仅自己可见、默认只读的「我的 iCloud 日历」插件，部署后直接列出设置入口、每项填什么和从哪里复制，等我回复「已保存」再继续，不要在聊天里索取账号或密码。
+请按照 https://github.com/Yrweivivi/icloud-calendar-mcp 中的 AGENTS.md
+为我部署仅自己可见的只读日历插件，并带我填写站点配置和测试连接。
 ```
 
-如果 ChatGPT 读不到仓库，才需要在 GitHub 点击 **Code → Download ZIP**，把压缩包附在同一对话里。
+## 三、生成 Apple App 专用密码
 
-## 2　打开两个页面，找到要填的三项
+1. 登录 [Apple 账户官网](https://account.apple.com/)，选择「登录和安全」。
+2. 打开「App 专用密码」，点「生成 App 专用密码」或「＋」。
+3. 名称填 `ChatGPT Calendar`，按提示验证身份。
+4. 保留这个页面，下一步把生成的密码直接复制到站点设置中。
 
-部署成功后，保留原对话。**三项都填在 ChatGPT 的站点设置里。** 站点首页用来复制身份，Apple 官网用来生成密码。
+**请勿填写 Apple 主密码，也不要把专用密码发到聊天里。**
 
-1. 在 ChatGPT 打开 **Sites → 我的 iCloud 日历 → ⋯ → Settings（设置）**，找到 **Environment variables（环境变量）** 或 **Secrets（密钥）**。保持设置页打开。
-2. 用另一个标签页打开 ChatGPT 给你的站点首页，找到「当前登录身份」，复制整串字符。不要复制站点网址或邮箱。
-3. 回到设置页，选择添加变量。左栏 **Name / Key** 填下表的英文名称，右栏 **Value** 填对应内容。每行单独添加，选择服务端 **Secret** 保存。找不到私密设置时先停下，不要将密码发到聊天里。
+## 四、配置环境变量
 
-| Name / Key | Value 从哪里来 |
+打开 **Sites（站点） → 刚刚创建的站点 → ⋯ → Settings（设置） → Environment variables（环境变量）/ Secrets（密钥）**。
+
+逐行添加以下三项，左栏填英文名称，右栏填对应内容。请选择服务端密钥保存。
+
+| 名称（Key） | 值（Value） |
 | --- | --- |
-| `OWNER_USER_ID` | 粘贴刚才从站点首页复制的「当前登录身份」 |
-| `CALDAV_USERNAME` | 填写自己登录 iCloud 使用的 Apple 账户，例如登录邮箱 |
-| `CALDAV_PASSWORD` | 按下一步生成 App 专用密码，粘贴到这里 |
+| `OWNER_USER_ID` | 另开站点首页，复制「当前登录身份」整串字符 |
+| `CALDAV_USERNAME` | 自己的 Apple 账户登录名 |
+| `CALDAV_PASSWORD` | 上一步从 Apple 官网生成的 App 专用密码 |
 
-**站点首页打不开？** 从 Agent 给出的插件入口安装并连接，再对它说「请调用 get_connection_status，告诉我哪一串是当前登录身份」。复制返回的 `authenticated_subject` 值即可。若连插件也无法打开，先解决登录问题。
+中国大陆区使用默认设置即可。国际区另加 `CALDAV_REGION`，值填 `global`。
 
-## 3　生成密码并保存
+点击 **Save（保存）**，回到原对话发送下面这句话。
 
-1. 打开 [Apple 账户官网](https://account.apple.com/)，登录要连接的账户。需要先开启[双重认证](https://support.apple.com/zh-cn/102654)。
-2. 点击 **登录和安全 → App 专用密码 → 生成 App 专用密码**（或 **＋**）。名称可以填「我的 iCloud 日历」，按提示验证身份。
-3. 复制生成的密码，切回 **ChatGPT → 该站点的 Settings**，粘贴到 `CALDAV_PASSWORD` 那一行的 **Value** 栏。**不要填 Apple 主密码。**
-4. 中国大陆区首次只需上面三项。国际区再加一行 `CALDAV_REGION`，值填 `global`。写入和删除默认关闭，无需手动添加开关。
-5. 点 **Save（保存）**。回到原对话，只回复 **「已保存」**。Agent 会[重新发布站点](https://help.openai.com/en/articles/20001339-creating-and-using-chatgpt-sites)并检查配置。按提示点 **Install → Connect** 连接插件。只需查询日程的话，到这里就可以了。
+```text
+已保存。请重新发布私有站点，带我安装并连接插件，验证能否读取日历。
+开启新增、修改或删除前，请先问我允许操作哪些日历。
+```
 
-## 4　按需开启新增、修改和删除
+## 五、开始使用
 
-选择一个自己有编辑权限的 iCloud 日历。下文以「日历测试」为例，使用时换成你的日历名称。
+连接成功后，可以让 ChatGPT 记住你的日历偏好。
 
-1. 发送「请把『日历测试』的 calendar_id 整理成只含一个地址的 JSON 数组」。将结果连同方括号和双引号一起填入 `CALDAV_WRITABLE_CALENDAR_URLS`。如果设了读取范围，这个日历也要在读取范围内。
-2. 添加或更新 `WRITE_ENABLED`，值填 `true`，保存并重新部署。发送「请在『日历测试』里给明天上午 9 点加一条『散步测试』，持续 15 分钟，不设提醒」。在手机上核对。
-3. 发送「把刚才的『散步测试』改到上午 10 点」。确认原日程已改时间，且没有重复。
-4. 如需删除，再添加或更新 `DELETE_ENABLED`，值填 `true`，保存并重新部署。发送「确认删除『日历测试』里明天上午 10 点的『散步测试』」。只支持删除没有组织者和参与者的单次日程。
-5. 测试完成后，把允许读写的地址换成日常使用的日历地址。想恢复只读，将两个开关都改回 `false`，再重新部署。
-
-## 常见问题
-
-- **出现 UNSAFE_URL 怎么办？** 请 Agent 核实 Apple 返回的地区节点，再按提示配置 `CALDAV_ALLOWED_REGIONAL_HOSTS`，不要猜编号或使用通配符。
-- **怎么限制读取范围？** 默认可发现所有可用日历。将选定日历的地址数组填入 `CALDAV_ALLOWED_CALENDAR_URLS`，保存并重新部署。地址含个人标识，请勿公开。
-- **显示已配置，为什么还查不到？** 状态页只检查设置是否存在。核对登录身份、账号地区和专用密码，确认修改后已重新部署。
-- **提示超时怎么办？** 先查对应日期，确认刚才的操作是否已生效。避免连续发送新增请求。
-- **如何断开？** 在 Apple 账户的「App 专用密码」中撤销为这个项目生成的密码，再删除站点中的凭据并断开插件。
-
-服务端会用专用密码向 Apple 请求数据，查询结果会进入你的 ChatGPT 对话。请先了解[数据与权限](SECURITY.md)。本项目不支持发送会议邀请或单独修改重复日程中的某一次。
+```text
+请记住，我的默认日历服务是刚安装的 iCloud 日历插件。
+查询日程、安排时间或规划行程时，优先读取真实日历。
+新增或修改前先检查时间冲突，删除前和我确认具体日程。
+```
 
 ---
 
-基于 [hututuo/icloud-calendar-mcp](https://github.com/hututuo/icloud-calendar-mcp) 改编，增加中国区连接、按日历授权写入和单条删除等功能。项目采用 [MIT 许可](LICENSE)，依赖见[第三方许可说明](THIRD_PARTY_NOTICES.md)。开发与部署见 [AGENTS.md](AGENTS.md)。
+基于 [hututuo/icloud-calendar-mcp](https://github.com/hututuo/icloud-calendar-mcp) 改编 · [MIT 许可](LICENSE) · [第三方许可](THIRD_PARTY_NOTICES.md) · [数据与权限](SECURITY.md) · [部署指引](AGENTS.md)
